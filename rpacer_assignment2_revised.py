@@ -20,25 +20,25 @@ def hawkid():
 
 #Feedback from Caglar Koylu
 #P1: Correct listing. Quality -0.5: workspace check missing; listing before try.
-#P2: Good numeric filtering approach. Correctness -1: missing comma combines Big Integer and Single. 
-#Quality -1: missing validation and try/except.
-#P3: Good create/filter/copy logic. Map line to polyline; add an input-existence check.
-#P4: Join statistics 5/5: correct cursor/set counts with null exclusion.
-#Successful join/export. Quality -1: output conflicts and cursor errors not fully handled. 
-#Consider copying the input before JoinField
 ###################################################################### 
 import arcpy
 import os
 
 #defining the function 
 def printFeatureClassNames(workspace):
-    arcpy.env.workspace = workspace
-
-    #Get the feature classes in the gdb
-    feature_classes = arcpy.ListFeatureClasses()
-
-    #check if feature classes are present and print an error message if none are found
+    #Check that workspace exists first in try statement
     try: 
+        if not arcpy.Exists(workspace):
+            print("Error: Input workspace does not exist")
+            return
+            
+        #Set workspace
+        arcpy.env.workspace = workspace
+        
+        #Get the feature classes in the gdb
+        feature_classes = arcpy.ListFeatureClasses()
+        
+        #check if feature classes are present and print an error message if none are found
         if not feature_classes: 
             print("No feature classes within input geodatabase")
 
@@ -61,17 +61,30 @@ def printFeatureClassNames(workspace):
 # prints the name of each attribute name and its type (e.g., integer, float, double)
 # only if it is a numerical type
 
+#Feedback for revisions
+#P2: Good numeric filtering approach. Correctness -1: missing comma combines Big Integer and Single. 
+#Quality -1: missing validation and try/except.
+
 ###################################################################### 
 def printNumericalFieldNames(inputFc, workspace):
-    arcpy.env.workspace = workspace
+    try: 
+        if not arcpy.Exists(workspace):
+            print("Error: Input workspace does not exist")
+            return
+            
+        #Set workspace
+        arcpy.env.workspace = workspace
+        
+        #read attribute names 
+        fields = arcpy.ListFields(inputFc)
 
-    #read attribute names 
-    fields = arcpy.ListFields(inputFc)
+        #print fields and types if they are numerical 
+        for field in fields: 
+            if field.type in ["SmallInteger", "Integer", "Big Integer", "Single", "Double", "Short", "Long", "OID"]: 
+                print(f"{field.name} is a {field.type}")
 
-    #print fields and types if they are numerical 
-    for field in fields: 
-        if field.type in ["SmallInteger", "Integer", "Big Integer" "Single", "Double", "Short", "Long", "OID"]: 
-            print(f"{field.name} is a {field.type}")
+    except Exception as e:
+        print(f"Error: {e}")
 
 #Testing
 #printNumericalFieldNames("parks", "C:/Users/rpacer/3050_Assignment2/hw2.gdb")
@@ -81,18 +94,26 @@ def printNumericalFieldNames(inputFc, workspace):
 #
 # Given a geodatabase with feature classes, and shape type (point, line or polygon) and an output geodatabase:
 # this function creates a new geodatabase and copying only the feature classes with the given shape type into the new geodatabase
-
+#Feedback for revisions 
+#P3: Good create/filter/copy logic. Map line to polyline; add an input-existence check.
 ###################################################################### 
 def exportFeatureClassesByShapeType(input_geodatabase, shapeType, output_geodatabase):
-    arcpy.env.workspace = input_geodatabase
-
-    #Get the feature classes in the gdb
-    feature_classes = arcpy.ListFeatureClasses()
-
     #check if feature classes are present and print an error message if none are found
     try: 
+        # Check if input geodatabase exists
+        if not arcpy.Exists(input_geodatabase):
+            print("Error: Input geodatabase does not exist")
+            return
+
+        arcpy.env.workspace = input_geodatabase
+
+        #Get the feature classes in the gdb
+        feature_classes = arcpy.ListFeatureClasses()
+        
+        # Check if feature classes are present
         if not feature_classes: 
             print("No feature classes within input geodatabase")
+            return 
 
     #Create output gdb
         if not arcpy.Exists(output_geodatabase): 
@@ -104,6 +125,12 @@ def exportFeatureClassesByShapeType(input_geodatabase, shapeType, output_geodata
     #Check feature classes
         for fc in feature_classes: 
             shape_Type = arcpy.Describe(fc).shapeType
+
+            #Map line to polyline
+            if shapeType.lower() == "line":
+                shapeType_to_check = "polyline"
+            else:
+                shapeType_to_check = shapeType.lower()
 
  #only select desired shape type
             if shape_Type.lower() == shapeType.lower(): 
@@ -124,22 +151,29 @@ def exportFeatureClassesByShapeType(input_geodatabase, shapeType, output_geodata
 # join the table to the feature class using one-to-one and export to a new feature class.
 # Print the results of the joined output to show how many records matched and unmatched in the join operation. 
 
+#Feedback for revisions 
+#P4: output conflicts and cursor errors not fully handled. Consider copying the input before JoinField
 ###################################################################### 
+
 def exportAttributeJoin(inputFc, idFieldInputFc, inputTable, idFieldTable, workspace):
 
-    arcpy.env.workspace = workspace
-
-    #Check that the input feature class and table exist
-    if not arcpy.Exists(inputFc):
-        print(f"Error: Input feature class {inputFc} does not exist.")
-        return
-
-    if not arcpy.Exists(inputTable):
-        print(f"Error: Join table {inputTable} does not exist.")
-        return
-
-    #Check that the join fields exist, try and except
     try:
+        #Check if input geodatabase exists
+        if not arcpy.Exists(workspace):
+            print("Error: Input workspace does not exist")
+            return
+
+        arcpy.env.workspace = workspace
+
+        # Check that the input feature class and table exist
+        if not arcpy.Exists(inputFc):
+            print(f"Error: Input feature class {inputFc} does not exist.")
+            return
+
+        if not arcpy.Exists(inputTable):
+            print(f"Error: Join table {inputTable} does not exist.")
+            return
+
         input_fields = [f.name for f in arcpy.ListFields(inputFc)]
         table_fields = [f.name for f in arcpy.ListFields(inputTable)]
 
@@ -153,32 +187,67 @@ def exportAttributeJoin(inputFc, idFieldInputFc, inputTable, idFieldTable, works
         print(f"Join field error: {e}")
         return
 
-    #Create output featureclass
-    out_fc = os.path.join(workspace, "block_groups_join_output")
+    except Exception as e:
+        print(f"Input validation error: {e}")
+        return
 
-    #Join Fields and run try and except statements on errors
+    #Create output feature class
+    out_fc = os.path.join(workspace, "block_groups_join_output")
+    temp_fc = os.path.join(workspace, "block_groups_join_temp")
+
     try:
-        arcpy.management.JoinField(inputFc, idFieldInputFc, inputTable, idFieldTable)
+        #Remove existing temporary and output feature classes
+        if arcpy.Exists(temp_fc):
+            arcpy.management.Delete(temp_fc)
+
+        if arcpy.Exists(out_fc):
+            arcpy.management.Delete(out_fc)
+
+        #Copy input feature class before joining
+        arcpy.management.CopyFeatures(inputFc, temp_fc)
+
+        #Join fields to copied feature class
+        arcpy.management.JoinField(
+            temp_fc,
+            idFieldInputFc,
+            inputTable,
+            idFieldTable
+        )
 
         #Export joined feature class
-        arcpy.management.CopyFeatures(inputFc, out_fc)
-        #Print result
+        arcpy.management.CopyFeatures(temp_fc, out_fc)
+
         print(f"Joined feature class exported to: {out_fc}")
 
+        #Checking how many records match
+        with arcpy.da.SearchCursor(inputFc, [idFieldInputFc]) as rows:
+            Fc_ids = [row[0] for row in rows]
+
+        with arcpy.da.SearchCursor(inputTable, [idFieldTable]) as rows:
+            T_ids = {row[0] for row in rows if row[0] is not None}
+
+        #Calculate matched and unmatched records
+        matched = sum(
+            1 for value in Fc_ids
+            if value is not None and value in T_ids
+        )
+
+        unmatched = len(Fc_ids) - matched
+
+        #Print results
+        print("Matched records:", matched)
+        print("Unmatched records:", unmatched)
+
+        #Delete temporary feature class
+        if arcpy.Exists(temp_fc):
+            arcpy.management.Delete(temp_fc)
+
     except arcpy.ExecuteError:
-        print(arcpy.GetMessages(2))
+        print("ArcPy Error:", arcpy.GetMessages(2))
 
-   #Checking how many records match 
-    with arcpy.da.SearchCursor(inputFc, [idFieldInputFc]) as rows:
-        Fc_ids = [row[0] for row in rows]
-
-    with arcpy.da.SearchCursor(inputTable, [idFieldTable]) as rows:
-        T_ids = {row[0] for row in rows if row[0] is not None}
-
-    #Print results
-    print("Matched records:", sum(1 for value in Fc_ids if value is not None and value in T_ids))
-    print("Unmatched records:", len(Fc_ids) - sum(1 for value in Fc_ids if value is not None and value in T_ids))
-
+    except Exception as e:
+        print(f"Error during join, export, or cursor operation: {e}")
+   
 #Testing with block groups and table 
 #exportAttributeJoin("block_groups", "FIPS", "mytable", "FIPS", "C:/Users/rpacer/3050_Assignment2/hw2.gdb")
 
