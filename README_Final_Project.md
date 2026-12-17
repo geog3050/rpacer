@@ -117,7 +117,7 @@ Workflow (Functions named):
 
 
 Where to get the data:
-An example dataset of GeoTIFF imagery and shapefiles will be located within rpacer's 3050 GISIL folder at LINK 
+An example dataset of GeoTIFF imagery and shapefiles will be located within rpacer's 3050 GISIL folder at S:\2026_Fall\SEES-3050\STUDENT\rpacer\Final_Project
 
 How to run the code: 
 Determine the working directory containing your GeoTIFF data and specify this directory for the initial function. You can specify output directories for each function, or allow the code to create such directories for you. 
