@@ -59,7 +59,7 @@ This function calculates mean values for each area from the combined CSV files. 
  
 
 KS_Test(csv_dir_combined, ks_dir) 
-KS Test function which loops through the mean thermal values CSV files and performs a KS test, reporting KS statistic and p-value. Saves separate CSV of results. 
+KS Test function which loops through the thermal values CSV files for each flight time and performs a KS test to compare the prairie and grass sections, reporting KS statistic and p-value. Saves separate CSV of results. 
 
 	Parameters  
 	csv_dir_combined: Input csv directory 
